@@ -50,7 +50,7 @@ static const char *s_html_part1 =
     "</head>"
     "<body>"
     "<div class='form-container'>"
-    "<h1>Tronbyt WiFi Setup</h1>"
+    "<h1>Trondulum Settings</h1>"
     "<form action='/save' method='post' "
     "enctype='application/x-www-form-urlencoded' "
     "onsubmit='saveSettings(event)'>"
@@ -171,10 +171,10 @@ static const char *s_html_part3_end =
     "<label>Current Time (UTC): <span id='current_time'>--:--</span></label>"
     "</div>"
     "<div class='form-group'>"
-    "<label for='night_mode'>Mode:</label>"
+    "<label for='night_mode'>Enabled:</label>"
     "<select id='night_mode' name='night_mode' "
     "onchange='saveSlider(\"night_mode\",this.value)'>"
-    "<option value='0'>None</option>"
+    "<option value='0'>Disabled</option>"
     "<option value='1'>Enabled</option>"
     "</select>"
     "</div>"
@@ -605,10 +605,15 @@ esp_err_t ap_stop(void) {
   return err;
 }
 
-static void ap_shutdown_timer_callback(TimerHandle_t xTimer) {
-  ESP_LOGI(TAG, "Shutting down config portal");
-  ap_stop();
+static void ap_stop_except_httpd(void) {
+  stop_dns_server();
   esp_wifi_set_mode(WIFI_MODE_STA);
+  ESP_LOGI(TAG, "Config portal AP stopped, HTTP server still running");
+}
+
+static void ap_shutdown_timer_callback(TimerHandle_t xTimer) {
+  ESP_LOGI(TAG, "Shutting down config portal AP");
+  ap_stop_except_httpd();
 }
 
 static esp_err_t root_handler(httpd_req_t *req) {
