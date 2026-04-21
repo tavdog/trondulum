@@ -86,6 +86,7 @@ void app_main(void) {
 
   ESP_LOGI(TAG, "Starting config portal");
   ap_start();
+  ap_start_shutdown_timer();
 
   esp_netif_t* sta_netif = esp_netif_get_handle_from_ifkey("WIFI_STA");
   if (sta_netif) {
