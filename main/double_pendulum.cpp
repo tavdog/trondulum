@@ -45,6 +45,7 @@ static float arm_evolution_speed = 0.00002f;
 static bool arm_evolution_setting = true;
 static int arm_evolution_direction = 1;
 static bool current_trail_color_cycle = true;
+static bool current_trail_fade_enabled = true;
 static float current_pendulum_speed = 0.01f;
 static int current_brightness = 128;
 static int current_leg_color = 0xFFFFFF;
@@ -162,6 +163,7 @@ void dp_init(void) {
   current_trail_length = nvs_get_trail_length();
   current_pendulum_speed = nvs_get_pendulum_speed();
   current_trail_color_cycle = nvs_get_trail_color_cycle();
+  current_trail_fade_enabled = nvs_get_trail_fade_enabled();
   arm_evolution_setting = nvs_get_arm_evolution_enabled();
   arm_evolution_speed = nvs_get_arm_evolution_speed();
   current_brightness = nvs_get_brightness();
@@ -326,8 +328,9 @@ void dp_run(void) {
       int idx = (trail_head - i - 1 + TRAIL_LENGTH_MAX) % TRAIL_LENGTH_MAX;
       if (trail_x[idx] >= 0 && trail_y[idx] >= 0) {
         uint8_t alpha;
-        if (current_trail_length >= 9999 || current_trail_length < 0) {
-          alpha = 255;  // "infinite" trail - no fade
+        if (!current_trail_fade_enabled || current_trail_length >= 9999 ||
+            current_trail_length < 0) {
+          alpha = 255;  // No fade
         } else {
           alpha = (uint8_t)((current_trail_length - i) * 200 /
                             current_trail_length);

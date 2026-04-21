@@ -34,6 +34,7 @@
 #define NVS_KEY_PENDULUM_MASS2 "pend_mass2"
 #define NVS_KEY_TRAIL_LENGTH "trail_len"
 #define NVS_KEY_TRAIL_COLOR_CYCLE "trail_col"
+#define NVS_KEY_TRAIL_FADE "trail_fade"
 #define NVS_KEY_ARM_EVOLUTION "arm_evo"
 #define NVS_KEY_ARM_EVO_SPEED "arm_evo_spd"
 #define NVS_KEY_RANDOMIZE_BOOT "rand_boot"
@@ -82,6 +83,7 @@ static float s_pendulum_mass1 = PENDULUM_MASS1;
 static float s_pendulum_mass2 = PENDULUM_MASS2;
 static int s_trail_length = TRAIL_LENGTH_DEFAULT;
 static bool s_trail_color_cycle = false;
+static bool s_trail_fade_enabled = true;
 static bool s_arm_evolution_enabled = true;
 static float s_arm_evolution_speed = 0.00002f;
 static bool s_randomize_on_boot = false;
@@ -212,6 +214,14 @@ esp_err_t nvs_settings_init(void) {
       s_trail_color_cycle = (trail_color_val != 0);
     } else {
       s_trail_color_cycle = false;  // Default: don't cycle colors
+    }
+
+    // Read trail fade setting
+    uint8_t trail_fade_val;
+    if (nvs_get_u8(nvs_handle, NVS_KEY_TRAIL_FADE, &trail_fade_val) == ESP_OK) {
+      s_trail_fade_enabled = (trail_fade_val != 0);
+    } else {
+      s_trail_fade_enabled = true;  // Default: fade enabled
     }
 
     // Read arm evolution setting
@@ -522,6 +532,8 @@ int nvs_get_trail_length(void) { return s_trail_length; }
 
 bool nvs_get_trail_color_cycle(void) { return s_trail_color_cycle; }
 
+bool nvs_get_trail_fade_enabled(void) { return s_trail_fade_enabled; }
+
 bool nvs_get_arm_evolution_enabled(void) { return s_arm_evolution_enabled; }
 
 float nvs_get_arm_evolution_speed(void) { return s_arm_evolution_speed; }
@@ -583,6 +595,11 @@ esp_err_t nvs_set_trail_length(int length) {
 
 esp_err_t nvs_set_trail_color_cycle(bool cycle) {
   s_trail_color_cycle = cycle;
+  return ESP_OK;
+}
+
+esp_err_t nvs_set_trail_fade_enabled(bool enabled) {
+  s_trail_fade_enabled = enabled;
   return ESP_OK;
 }
 
@@ -674,6 +691,7 @@ esp_err_t nvs_save_settings(void) {
   nvs_set_i32(nvs_handle, NVS_KEY_TRAIL_LENGTH, s_trail_length);
   nvs_set_u8(nvs_handle, NVS_KEY_TRAIL_COLOR_CYCLE,
              s_trail_color_cycle ? 1 : 0);
+  nvs_set_u8(nvs_handle, NVS_KEY_TRAIL_FADE, s_trail_fade_enabled ? 1 : 0);
   nvs_set_u8(nvs_handle, NVS_KEY_ARM_EVOLUTION,
              s_arm_evolution_enabled ? 1 : 0);
   nvs_set_blob(nvs_handle, NVS_KEY_ARM_EVO_SPEED, &s_arm_evolution_speed,

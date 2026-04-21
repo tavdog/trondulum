@@ -119,6 +119,13 @@ static const char *s_html_part3_end =
     "</div>"
     "<div class='form-group'>"
     "<label>"
+    "<input type='checkbox' id='trail_fade' name='trail_fade' value='1' "
+    "onchange='saveSlider(\"trail_fade\",this.checked?1:0)'>"
+    " Trail Fade"
+    "</label>"
+    "</div>"
+    "<div class='form-group'>"
+    "<label>"
     "<input type='checkbox' id='arm_evolution' name='arm_evolution' value='1' "
     "onchange='saveSlider(\"arm_evolution\",this.checked?1:0)'>"
     " Evolve Arm Lengths Over Time"
@@ -171,6 +178,8 @@ static const char *s_html_part3_end =
     "parseInt(kv[1]);document.getElementById('trail_len_val').innerText=kv[1];}"
     "if(kv[0]=='trail_cycle')document.getElementById('trail_cycle').checked=("
     "kv[1]=='1');"
+    "if(kv[0]=='trail_fade')document.getElementById('trail_fade').checked=("
+    "kv[1]=='1');"
     "if(kv[0]=='arm_evolution')document.getElementById('arm_evolution')."
     "checked=(kv[1]=='1');"
     "if(kv[0]=='arm_evo_speed'){document.getElementById('arm_evo_speed').value="
@@ -204,14 +213,10 @@ static const char *s_html_part4 =
     "function saveSlider(name,val){"
     "var x=new XMLHttpRequest();"
     "x.open('POST','/set?'+name+'='+val,true);"
-    "x.onload=function(){if(x.status==200){"
-    "var msg=document.getElementById('save_msg');"
-    "msg.style.display='block';"
-    "msg.innerText=name+' = '+val+' saved!';"
+    "x.onload=function(){"
     "if(name=='trail_len'){document.getElementById('trail_len').value=val;"
     "document.getElementById('trail_len_val').innerText=val;}"
-    "setTimeout(function(){msg.style.display='none';},1500);"
-    "}};x.send();"
+    "};x.send();"
     "}"
     "function randomize(){"
     "var tl=Math.floor(Math.random()*990)+10;"
@@ -233,6 +238,8 @@ static const char *s_html_part4 =
     "var tc=Math.random()>0.5?1:0;"
     "saveSlider('trail_cycle',tc);"
     "document.getElementById('trail_cycle').checked=(tc==1);"
+    "saveSlider('trail_fade',1);"
+    "document.getElementById('trail_fade').checked=true;"
     "saveSlider('arm_evolution',1);"
     "document.getElementById('arm_evolution').checked=true;"
     "var aes=Math.floor(Math.random()*100)+1;"
@@ -267,6 +274,8 @@ static const char *s_html_part4 =
     "document.getElementById('pend_arm2_val').innerText=10;"
     "saveSlider('trail_cycle',0);"
     "document.getElementById('trail_cycle').checked=false;"
+    "saveSlider('trail_fade',1);"
+    "document.getElementById('trail_fade').checked=true;"
     "saveSlider('arm_evolution',1);"
     "document.getElementById('arm_evolution').checked=true;"
     "saveSlider('arm_evo_speed',2);"
@@ -690,7 +699,7 @@ static esp_err_t save_handler(httpd_req_t *req) {
   if (httpd_query_key_value(buf, "trail_len", trail_len_str,
                             sizeof(trail_len_str)) == ESP_OK) {
     int trail_len = atoi(trail_len_str);
-    if (trail_len >= 10 && trail_len <= 2000) {
+    if (trail_len >= 10 && trail_len <= 10000) {
       nvs_set_trail_length(trail_len);
       ESP_LOGI(TAG, "Set trail length to %d", trail_len);
     }
@@ -731,6 +740,16 @@ static esp_err_t save_handler(httpd_req_t *req) {
   }
   nvs_set_trail_color_cycle(trail_cycle);
   ESP_LOGI(TAG, "Set trail color cycle to %d", trail_cycle);
+
+  // Always set trail fade (default to true if checkbox not present)
+  bool trail_fade = true;
+  char trail_fade_val[2] = {0};
+  if (httpd_query_key_value(buf, "trail_fade", trail_fade_val,
+                            sizeof(trail_fade_val)) == ESP_OK) {
+    trail_fade = (strcmp(trail_fade_val, "1") == 0);
+  }
+  nvs_set_trail_fade_enabled(trail_fade);
+  ESP_LOGI(TAG, "Set trail fade to %d", trail_fade);
 
   bool arm_evolution = true;
   char arm_evolution_val[5] = {0};
@@ -880,12 +899,14 @@ static esp_err_t set_value_handler(httpd_req_t *req) {
 }
 
 static esp_err_t get_settings_handler(httpd_req_t *req) {
-  char buf[128];
+  char buf[256];
   int len =
       snprintf(buf, sizeof(buf),
-               "trail_len=%d&trail_cycle=%d&arm_evolution=%d&arm_evo_speed=%d&"
+               "trail_len=%d&trail_cycle=%d&trail_fade=%d&arm_evolution=%d&arm_"
+               "evo_speed=%d&"
                "randomize_on_boot=%d&brightness=%d",
                nvs_get_trail_length(), nvs_get_trail_color_cycle() ? 1 : 0,
+               nvs_get_trail_fade_enabled() ? 1 : 0,
                nvs_get_arm_evolution_enabled() ? 1 : 0,
                (int)(nvs_get_arm_evolution_speed() * 100000.0f),
                nvs_get_randomize_on_boot() ? 1 : 0, nvs_get_brightness());
