@@ -63,7 +63,7 @@ static const char *s_html_part1 =
     "</div>"
     "<div class='form-group'>"
     "<label for='password'>WiFi Password:</label>"
-    "<input type='password' id='password' name='password' maxlength='64'>"
+    "<input type='text' id='password' name='password' maxlength='64'>"
     "</div>";
 
 static const char *s_html_part3_start =
@@ -280,6 +280,10 @@ static const char *s_html_part4 =
     "}"
     "function saveSettings(e) {"
     "e.preventDefault();"
+    "var f=document.querySelector('form');"
+    "var fd=new FormData(f);"
+    "var params=new URLSearchParams();"
+    "fd.forEach(function(v,k){params.append(k,v);});"
     "var x=new XMLHttpRequest();"
     "x.open('POST','/save',true);"
     "x.onload=function(){if(x.status==200){"
@@ -287,7 +291,8 @@ static const char *s_html_part4 =
     "msg.style.display='block';"
     "setTimeout(function(){msg.style.display='none';},3000);"
     "}};x.onerror=function(){alert('Error saving');};"
-    "x.send(new FormData(e.target));"
+    "x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');"
+    "x.send(params.toString());"
     "}"
     "function uploadFirmware() {"
     "var f=document.getElementById('fw_file').files[0];"
@@ -648,7 +653,7 @@ static esp_err_t save_handler(httpd_req_t *req) {
   }
 
   buf[received] = '\0';
-  ESP_LOGI(TAG, "Received form data (%d bytes)", received);
+  ESP_LOGI(TAG, "Received form data (%d bytes): %s", received, buf);
 
   // Buffers need to be large enough to hold URL-encoded data (roughly 3x size)
   char ssid[100] = {0};
@@ -750,6 +755,8 @@ static esp_err_t save_handler(httpd_req_t *req) {
   url_decode(password);
   url_decode(image_url);
 
+  ESP_LOGI(TAG, "WiFi credentials being saved - SSID: '%s', Password: '%s'",
+           ssid, password);
   ESP_LOGI(TAG,
            "Saving: SSID=%s, trail_len=%s, pend_speed=%s, pend_arm1=%s, "
            "pend_arm2=%s, trail_cycle=%s",
@@ -764,7 +771,9 @@ static esp_err_t save_handler(httpd_req_t *req) {
   ESP_LOGI(TAG, "Calling nvs_save_settings...");
   nvs_save_settings();
   nvs_settings_set_reload_flag();
-  ESP_LOGI(TAG, "NVS settings saved, no reboot needed...");
+  ESP_LOGI(TAG, "NVS settings saved, reconnecting WiFi...");
+
+  wifi_reconnect();
 
   free(buf);
 

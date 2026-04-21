@@ -444,7 +444,31 @@ void wifi_health_check(void) {
 }
 
 void wifi_apply_power_save(void) {
-  int power_save_mode = nvs_get_wifi_power_save();
-  ESP_LOGI(TAG, "Setting WiFi Power Save Mode to %d...", power_save_mode);
-  esp_wifi_set_ps((wifi_ps_type_t)power_save_mode);
+  wifi_ps_type_t ps_type = nvs_get_wifi_power_save();
+  ESP_ERROR_CHECK(esp_wifi_set_ps(ps_type));
+  ESP_LOGI(TAG, "WiFi power save mode set to: %d", ps_type);
+}
+
+void wifi_reconnect(void) {
+  char saved_ssid[33] = {0};
+  nvs_get_ssid(saved_ssid, sizeof(saved_ssid));
+
+  if (strlen(saved_ssid) == 0) {
+    ESP_LOGW(TAG, "No SSID configured, cannot reconnect");
+    return;
+  }
+
+  esp_wifi_disconnect();
+
+  wifi_config_t sta_config = {0};
+  nvs_get_ssid((char*)sta_config.sta.ssid, sizeof(sta_config.sta.ssid));
+  nvs_get_password((char*)sta_config.sta.password,
+                   sizeof(sta_config.sta.password));
+
+  ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta_config));
+  ESP_LOGI(TAG, "Reconnecting with SSID: %s", saved_ssid);
+
+  s_reconnect_attempts = 0;
+  s_connection_given_up = false;
+  esp_wifi_connect();
 }

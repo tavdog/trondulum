@@ -79,6 +79,11 @@ void wifi_health_check(void);
 void wifi_apply_power_save(void);
 
 /**
+ * @brief Reconnect to WiFi with current credentials
+ */
+void wifi_reconnect(void);
+
+/**
  * @brief Display current IP on LED matrix (call after display init)
  */
 void wifi_display_ip(void);
