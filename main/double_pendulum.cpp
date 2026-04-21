@@ -64,7 +64,6 @@ static bool is_night_mode_time(void) {
   }
   time_t now;
   time(&now);
-  ESP_LOGI(TAG, "SNTP time raw: %ld", (long)now);
   struct tm* utc = gmtime(&now);
   int current_hour = utc->tm_hour;
   int current_minute = utc->tm_min;
@@ -72,20 +71,11 @@ static bool is_night_mode_time(void) {
   int start_time = current_night_mode_hour * 60 + current_night_mode_minute;
   int end_time =
       current_night_mode_end_hour * 60 + current_night_mode_end_minute;
-  bool in_night_mode;
   if (start_time <= end_time) {
-    in_night_mode = current_time >= start_time && current_time < end_time;
+    return current_time >= start_time && current_time < end_time;
   } else {
-    in_night_mode = current_time >= start_time || current_time < end_time;
+    return current_time >= start_time || current_time < end_time;
   }
-  ESP_LOGI(TAG,
-           "Night mode check: now=%02d:%02d, mode=%d, start=%02d:%02d, "
-           "end=%02d:%02d, in_night=%d",
-           current_hour, current_minute, current_night_mode,
-           current_night_mode_hour, current_night_mode_minute,
-           current_night_mode_end_hour, current_night_mode_end_minute,
-           in_night_mode);
-  return in_night_mode;
 }
 
 static void hsv_to_rgb(uint8_t h, uint8_t s, uint8_t v, uint8_t* r, uint8_t* g,
