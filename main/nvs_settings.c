@@ -663,6 +663,20 @@ bool nvs_settings_get_and_clear_reload_flag(void) {
   return false;
 }
 
+static bool s_reset_animation_flag = false;
+
+void nvs_settings_set_reset_animation_flag(void) {
+  s_reset_animation_flag = true;
+}
+
+bool nvs_settings_get_and_clear_reset_animation_flag(void) {
+  if (s_reset_animation_flag) {
+    s_reset_animation_flag = false;
+    return true;
+  }
+  return false;
+}
+
 // Save all modified settings to NVS
 esp_err_t nvs_save_settings(void) {
   nvs_handle_t nvs_handle;

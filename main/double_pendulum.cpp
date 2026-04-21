@@ -247,6 +247,7 @@ void dp_run(void) {
       current_trail_length = nvs_get_trail_length();
       current_pendulum_speed = nvs_get_pendulum_speed();
       current_trail_color_cycle = nvs_get_trail_color_cycle();
+      current_trail_fade_enabled = nvs_get_trail_fade_enabled();
       arm_evolution_setting = nvs_get_arm_evolution_enabled();
       arm_evolution_speed = nvs_get_arm_evolution_speed();
       current_brightness = nvs_get_brightness();
@@ -276,6 +277,17 @@ void dp_run(void) {
       // current_state.omega.first = 0.0;
       // current_state.omega.second = 0.0;
       // sim_time = 0.0;
+    }
+
+    // Check if animation reset was requested
+    if (nvs_settings_get_and_clear_reset_animation_flag()) {
+      ESP_LOGI(TAG, "Resetting animation");
+      for (int i = 0; i < TRAIL_LENGTH_MAX; i++) {
+        trail_x[i] = -1;
+        trail_y[i] = -1;
+      }
+      trail_head = 0;
+      sim_time = 0.0;
     }
 
     if (arm_evolution_setting) {

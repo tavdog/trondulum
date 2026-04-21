@@ -201,6 +201,8 @@ static const char *s_html_part4 =
     "<button type='button' onclick='resetDefaults()'>Reset to Defaults</button>"
     " "
     "<button type='button' onclick='randomize()'>Randomize</button>"
+    " "
+    "<button type='button' onclick='resetAnimation()'>Reset Animation</button>"
     "</form>"
     "<hr>"
     "<h3>Firmware Update</h3>"
@@ -223,10 +225,10 @@ static const char *s_html_part4 =
     "saveSlider('trail_len',tl);"
     "document.getElementById('trail_len').value=tl;"
     "document.getElementById('trail_len_val').innerText=tl;"
-    "var ps=Math.floor(Math.random()*49)+1;"
-    "saveSlider('pend_speed',ps);"
-    "document.getElementById('pend_speed').value=ps;"
-    "document.getElementById('pend_speed_val').innerText=ps;"
+    "var tl=Math.floor(Math.random()*990)+10;"
+    "saveSlider('trail_len',tl);"
+    "document.getElementById('trail_len').value=tl;"
+    "document.getElementById('trail_len_val').innerText=tl;"
     "var pa1=Math.floor(Math.random()*20)+5;"
     "saveSlider('pend_arm1',pa1);"
     "document.getElementById('pend_arm1').value=pa1;"
@@ -240,25 +242,17 @@ static const char *s_html_part4 =
     "document.getElementById('trail_cycle').checked=(tc==1);"
     "saveSlider('trail_fade',1);"
     "document.getElementById('trail_fade').checked=true;"
-    "saveSlider('arm_evolution',1);"
-    "document.getElementById('arm_evolution').checked=true;"
-    "var aes=Math.floor(Math.random()*100)+1;"
-    "saveSlider('arm_evo_speed',aes);"
-    "document.getElementById('arm_evo_speed').value=aes;"
-    "document.getElementById('arm_evo_speed_val').innerText=aes;"
-    "var rob=Math.random()>0.5?1:0;"
-    "saveSlider('randomize_on_boot',rob);"
-    "document.getElementById('randomize_on_boot').checked=(rob==1);"
-    "var br=Math.floor(Math.random()*254)+1;"
-    "saveSlider('brightness',br);"
-    "document.getElementById('brightness').value=br;"
-    "document.getElementById('brightness_val').innerText=br;"
     "var r=Math.floor(Math.random()*255);"
     "var g=Math.floor(Math.random()*255);"
     "var b=Math.floor(Math.random()*255);"
     "var c='#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);"
     "saveSlider('leg_color',(r<<16)+(g<<8)+b);"
     "document.getElementById('leg_color').value=c;"
+    "}"
+    "function resetAnimation(){"
+    "var x=new XMLHttpRequest();"
+    "x.open('POST','/set?reset_animation=1',true);"
+    "x.send();"
     "}"
     "function resetDefaults(){"
     "saveSlider('trail_len',200);"
@@ -819,7 +813,7 @@ static esp_err_t set_value_handler(httpd_req_t *req) {
   char value[32] = {0};
   if (httpd_query_key_value(buf, "trail_len", value, sizeof(value)) == ESP_OK) {
     int val = atoi(value);
-    if (val >= 10 && val <= 2000) {
+    if (val >= 10 && val <= 10000) {
       nvs_set_trail_length(val);
       ESP_LOGI(TAG, "Set trail_len to %d", val);
     }
@@ -851,6 +845,12 @@ static esp_err_t set_value_handler(httpd_req_t *req) {
     bool val = (strcmp(value, "1") == 0);
     nvs_set_trail_color_cycle(val);
     ESP_LOGI(TAG, "Set trail_cycle to %d", val);
+  }
+  if (httpd_query_key_value(buf, "trail_fade", value, sizeof(value)) ==
+      ESP_OK) {
+    bool val = (strcmp(value, "1") == 0);
+    nvs_set_trail_fade_enabled(val);
+    ESP_LOGI(TAG, "Set trail_fade to %d", val);
   }
   if (httpd_query_key_value(buf, "arm_evolution", value, sizeof(value)) ==
       ESP_OK) {
@@ -889,6 +889,11 @@ static esp_err_t set_value_handler(httpd_req_t *req) {
     if (val >= 1 && val <= 255) {
       nvs_set_brightness(val);
     }
+  }
+  if (httpd_query_key_value(buf, "reset_animation", value, sizeof(value)) ==
+      ESP_OK) {
+    nvs_settings_set_reset_animation_flag();
+    ESP_LOGI(TAG, "Reset animation requested");
   }
 
   nvs_save_settings();

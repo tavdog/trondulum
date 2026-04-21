@@ -75,6 +75,8 @@ esp_err_t nvs_set_brightness(int brightness);
 esp_err_t nvs_set_leg_color(int color);
 void nvs_settings_set_reload_flag(void);
 bool nvs_settings_get_and_clear_reload_flag(void);
+void nvs_settings_set_reset_animation_flag(void);
+bool nvs_settings_get_and_clear_reset_animation_flag(void);
 esp_err_t nvs_set_pendulum_speed(float speed);
 esp_err_t nvs_set_pendulum_arm1_length(float length);
 esp_err_t nvs_set_pendulum_arm2_length(float length);
