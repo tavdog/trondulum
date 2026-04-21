@@ -1,6 +1,5 @@
 #include <esp_heap_caps.h>
 #include <esp_log.h>
-#include <esp_websocket_client.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
@@ -28,10 +27,7 @@ struct gfx_state {
   size_t len;
   int32_t dwell_secs;
   int counter;
-  int loaded_counter;  // Counter that tracks which image has been loaded by gfx
-                       // task
-  esp_websocket_client_handle_t
-      ws_handle;  // Websocket handle for sending notifications
+  int loaded_counter;  // Counter that tracks which image has been loaded by gfx task
   volatile bool paused;
 };
 
@@ -40,7 +36,6 @@ static struct gfx_state *_state = NULL;
 static void gfx_loop(void *arg);
 static int draw_webp(const uint8_t *buf, size_t len, int32_t dwell_secs,
                      int32_t *isAnimating);
-static void send_websocket_notification(int counter);
 
 static bool is_static_asset(const void *ptr) {
   if (ptr == ASSET_BOOT_WEBP) return true;
@@ -202,44 +197,6 @@ int gfx_initialize(const char *img_url) {
   return 0;
 }
 
-void gfx_set_websocket_handle(esp_websocket_client_handle_t ws_handle) {
-  if (_state) {
-    _state->ws_handle = ws_handle;
-    ESP_LOGI(TAG, "Websocket handle set for notifications");
-  } else {
-    ESP_LOGW(TAG, "Cannot set websocket handle - gfx not initialized");
-  }
-}
-
-static void send_websocket_notification(int counter) {
-  if (!_state || !_state->ws_handle) {
-    // No websocket handle set, skip notification
-    return;
-  }
-
-  if (!esp_websocket_client_is_connected(_state->ws_handle)) {
-    ESP_LOGW(TAG, "Websocket not connected, skipping notification");
-    return;
-  }
-
-  // Create JSON message: {"displaying": 42}
-  char message[128];
-  int len = snprintf(message, sizeof(message), "{\"displaying\":%d}", counter);
-
-  if (len < 0 || len >= sizeof(message)) {
-    ESP_LOGE(TAG, "Failed to format websocket notification message");
-    return;
-  }
-
-  int sent = esp_websocket_client_send_text(_state->ws_handle, message, len,
-                                            portMAX_DELAY);
-  if (sent < 0) {
-    ESP_LOGE(TAG, "Failed to send websocket notification");
-  } else {
-    ESP_LOGI(TAG, "WS send: %s", message);
-  }
-}
-
 int gfx_update(void *webp, size_t len, int32_t dwell_secs) {
   if (pdTRUE != xSemaphoreTake(_state->mutex, portMAX_DELAY)) {
     ESP_LOGE(TAG, "Could not take gfx mutex");
@@ -269,24 +226,10 @@ int gfx_update(void *webp, size_t len, int32_t dwell_secs) {
 
   if (pdTRUE != xSemaphoreGive(_state->mutex)) {
     ESP_LOGE(TAG, "Could not give gfx mutex");
-    return -1;  // Return negative on error
+    return -1;
   }
 
-  // Send "queued" notification immediately when image is queued
-  if (_state->ws_handle &&
-      esp_websocket_client_is_connected(_state->ws_handle)) {
-    char message[64];
-    int msg_len =
-        snprintf(message, sizeof(message), "{\"queued\":%d}", counter);
-    if (msg_len > 0 && msg_len < sizeof(message)) {
-      esp_websocket_client_send_text(_state->ws_handle, message, msg_len,
-                                     portMAX_DELAY);
-      ESP_LOGI(TAG, "WS Send: %s", message);
-    }
-  }
-
-  return counter;  // Return the counter value (>= 0) so caller can wait for it
-                   // to be loaded
+  return counter;
 }
 
 int gfx_get_loaded_counter(void) {
@@ -398,9 +341,6 @@ static void gfx_loop(void *args) {
       counter = _state->counter;
       _state->loaded_counter = counter;  // Signal that we've loaded this image
       if (isAnimating == -1 && !_state->paused) isAnimating = 1;
-
-      // Send websocket notification that we're now displaying this image
-      send_websocket_notification(counter);
     }
 
     if (pdTRUE != xSemaphoreGive(_state->mutex)) {
