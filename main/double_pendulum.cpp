@@ -258,22 +258,22 @@ void dp_run(void) {
       if (current_trail_length > TRAIL_LENGTH_MAX) {
         current_trail_length = TRAIL_LENGTH_MAX;
       }
-      // Reset trail and pendulum state
-      for (int i = 0; i < TRAIL_LENGTH_MAX; i++) {
-        trail_x[i] = -1;
-        trail_y[i] = -1;
-      }
-      trail_head = 0;
+      // // Reset trail and pendulum state
+      // for (int i = 0; i < TRAIL_LENGTH_MAX; i++) {
+      //   trail_x[i] = -1;
+      //   trail_y[i] = -1;
+      // }
+      // trail_head = 0;
       // Reinitialize pendulum with new parameters
-      double angle1_offset = 70.0 + (esp_random() % 30);
-      double angle2_offset = 100.0 + (esp_random() % 30);
-      if (esp_random() % 2) angle1_offset = -angle1_offset;
-      if (esp_random() % 2) angle2_offset = -angle2_offset;
-      current_state.theta.first = angle1_offset * 3.14159 / 180.0;
-      current_state.theta.second = angle2_offset * 3.14159 / 180.0;
-      current_state.omega.first = 0.0;
-      current_state.omega.second = 0.0;
-      sim_time = 0.0;
+      // double angle1_offset = 70.0 + (esp_random() % 30);
+      // double angle2_offset = 100.0 + (esp_random() % 30);
+      // if (esp_random() % 2) angle1_offset = -angle1_offset;
+      // if (esp_random() % 2) angle2_offset = -angle2_offset;
+      // current_state.theta.first = angle1_offset * 3.14159 / 180.0;
+      // current_state.theta.second = angle2_offset * 3.14159 / 180.0;
+      // current_state.omega.first = 0.0;
+      // current_state.omega.second = 0.0;
+      // sim_time = 0.0;
     }
 
     if (arm_evolution_setting) {
@@ -320,7 +320,9 @@ void dp_run(void) {
     }
 
     // Draw trail as individual pixels (smoother curve than connecting lines)
-    for (int i = 0; i < current_trail_length; i++) {
+    // Newest points (near bob) drawn last so they overwrite older trail on
+    // overlap
+    for (int i = current_trail_length - 1; i >= 0; i--) {
       int idx = (trail_head - i - 1 + TRAIL_LENGTH_MAX) % TRAIL_LENGTH_MAX;
       if (trail_x[idx] >= 0 && trail_y[idx] >= 0) {
         uint8_t alpha;
