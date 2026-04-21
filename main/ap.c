@@ -165,6 +165,37 @@ static const char *s_html_part3_end =
     "<input type='color' id='leg_color' name='leg_color' value='#ffffff' "
     "onchange='saveSlider(\"leg_color\",parseInt(this.value.substring(1),16))'>"
     "</div>"
+    "<hr>"
+    "<h3>Night Mode (UTC)</h3>"
+    "<div class='form-group'>"
+    "<label for='night_mode'>Mode:</label>"
+    "<select id='night_mode' name='night_mode' "
+    "onchange='saveSlider(\"night_mode\",this.value)'>"
+    "<option value='0'>None</option>"
+    "<option value='1'>Enabled</option>"
+    "</select>"
+    "</div>"
+    "<div class='form-group'>"
+    "<label for='night_brightness'>Night Brightness: <span "
+    "id='night_brightness_val'>20</span></label>"
+    "<input type='range' id='night_brightness' name='night_brightness' min='0' "
+    "max='255' value='20' "
+    "oninput='document.getElementById(\"night_brightness_val\").innerText=this."
+    "value' "
+    "onchange='saveSlider(\"night_brightness\",this.value)'>"
+    "</div>"
+    "<div class='form-group'>"
+    "<label for='night_start'>Start Time:</label>"
+    "<input type='time' id='night_start' name='night_start' "
+    "value='22:00' "
+    "onchange='saveNightTime()'>"
+    "</div>"
+    "<div class='form-group'>"
+    "<label for='night_end'>End Time:</label>"
+    "<input type='time' id='night_end' name='night_end' "
+    "value='07:00' "
+    "onchange='saveNightTime()'>"
+    "</div>"
     "<script>"
     "function loadSettings(){"
     "var x=new XMLHttpRequest();"
@@ -187,9 +218,25 @@ static const char *s_html_part3_end =
     "if(kv[0]=='randomize_on_boot')document.getElementById('randomize_on_boot')"
     ".checked=(kv[1]=='1');"
     "if(kv[0]=='brightness')document.getElementById('brightness').value=kv[1];"
+    "if(kv[0]=='night_mode'){"
+    "document.getElementById('night_mode').value=kv[1];}"
+    "if(kv[0]=='night_brightness'){"
+    "document.getElementById('night_brightness').value=kv[1];"
+    "document.getElementById('night_brightness_val').innerText=kv[1];}"
+    "if(kv[0]=='night_start'){"
+    "document.getElementById('night_start').value=kv[1];}"
+    "if(kv[0]=='night_end'){"
+    "document.getElementById('night_end').value=kv[1];}"
     "}"
     "}"
     "};"
+    "x.send();"
+    "}"
+    "function saveNightTime(){"
+    "var st=document.getElementById('night_start').value;"
+    "var et=document.getElementById('night_end').value;"
+    "var x=new XMLHttpRequest();"
+    "x.open('POST','/set?night_start='+st+'&night_end='+et,true);"
     "x.send();"
     "}"
     "window.onload=loadSettings;"
@@ -890,6 +937,31 @@ static esp_err_t set_value_handler(httpd_req_t *req) {
       nvs_set_brightness(val);
     }
   }
+  if (httpd_query_key_value(buf, "night_mode", value, sizeof(value)) ==
+      ESP_OK) {
+    int val = atoi(value);
+    if (val >= 0 && val <= 2) {
+      nvs_set_night_mode(val);
+    }
+  }
+  if (httpd_query_key_value(buf, "night_start", value, sizeof(value)) ==
+      ESP_OK) {
+    int hour = atoi(value);
+    int minute = atoi(strchr(value, ':') + 1);
+    nvs_set_night_mode_time(hour, minute);
+  }
+  if (httpd_query_key_value(buf, "night_end", value, sizeof(value)) == ESP_OK) {
+    int hour = atoi(value);
+    int minute = atoi(strchr(value, ':') + 1);
+    nvs_set_night_mode_end_time(hour, minute);
+  }
+  if (httpd_query_key_value(buf, "night_brightness", value, sizeof(value)) ==
+      ESP_OK) {
+    int val = atoi(value);
+    if (val >= 0 && val <= 255) {
+      nvs_set_night_mode_brightness(val);
+    }
+  }
   if (httpd_query_key_value(buf, "reset_animation", value, sizeof(value)) ==
       ESP_OK) {
     nvs_settings_set_reset_animation_flag();
@@ -905,16 +977,20 @@ static esp_err_t set_value_handler(httpd_req_t *req) {
 
 static esp_err_t get_settings_handler(httpd_req_t *req) {
   char buf[256];
-  int len =
-      snprintf(buf, sizeof(buf),
-               "trail_len=%d&trail_cycle=%d&trail_fade=%d&arm_evolution=%d&arm_"
-               "evo_speed=%d&"
-               "randomize_on_boot=%d&brightness=%d",
-               nvs_get_trail_length(), nvs_get_trail_color_cycle() ? 1 : 0,
-               nvs_get_trail_fade_enabled() ? 1 : 0,
-               nvs_get_arm_evolution_enabled() ? 1 : 0,
-               (int)(nvs_get_arm_evolution_speed() * 100000.0f),
-               nvs_get_randomize_on_boot() ? 1 : 0, nvs_get_brightness());
+  int len = snprintf(
+      buf, sizeof(buf),
+      "trail_len=%d&trail_cycle=%d&trail_fade=%d&arm_evolution=%d&arm_"
+      "evo_speed=%d&"
+      "randomize_on_boot=%d&brightness=%d&night_mode=%d&night_brightness=%d&"
+      "night_start=%02d:%02d&night_end=%02d:%02d",
+      nvs_get_trail_length(), nvs_get_trail_color_cycle() ? 1 : 0,
+      nvs_get_trail_fade_enabled() ? 1 : 0,
+      nvs_get_arm_evolution_enabled() ? 1 : 0,
+      (int)(nvs_get_arm_evolution_speed() * 100000.0f),
+      nvs_get_randomize_on_boot() ? 1 : 0, nvs_get_brightness(),
+      nvs_get_night_mode(), nvs_get_night_mode_brightness(),
+      nvs_get_night_mode_hour(), nvs_get_night_mode_minute(),
+      nvs_get_night_mode_end_hour(), nvs_get_night_mode_end_minute());
   httpd_resp_set_type(req, "text/plain");
   httpd_resp_send(req, buf, len);
   return ESP_OK;

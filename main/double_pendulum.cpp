@@ -3,9 +3,11 @@
 #include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
 #include <esp_log.h>
 #include <esp_random.h>
+#include <esp_sntp.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <math.h>
+#include <time.h>
 
 #include "display.h"
 #include "double_pendulum.h"
@@ -49,6 +51,42 @@ static bool current_trail_fade_enabled = true;
 static float current_pendulum_speed = 0.01f;
 static int current_brightness = 128;
 static int current_leg_color = 0xFFFFFF;
+static int current_night_mode = NIGHT_MODE_NONE;
+static int current_night_mode_hour = 22;
+static int current_night_mode_minute = 0;
+static int current_night_mode_end_hour = 7;
+static int current_night_mode_end_minute = 0;
+static int current_night_mode_brightness = NIGHT_DIM_BRIGHTNESS_DEFAULT;
+
+static bool is_night_mode_time(void) {
+  if (current_night_mode == NIGHT_MODE_NONE) {
+    return false;
+  }
+  time_t now;
+  time(&now);
+  ESP_LOGI(TAG, "SNTP time raw: %ld", (long)now);
+  struct tm* utc = gmtime(&now);
+  int current_hour = utc->tm_hour;
+  int current_minute = utc->tm_min;
+  int current_time = current_hour * 60 + current_minute;
+  int start_time = current_night_mode_hour * 60 + current_night_mode_minute;
+  int end_time =
+      current_night_mode_end_hour * 60 + current_night_mode_end_minute;
+  bool in_night_mode;
+  if (start_time <= end_time) {
+    in_night_mode = current_time >= start_time && current_time < end_time;
+  } else {
+    in_night_mode = current_time >= start_time || current_time < end_time;
+  }
+  ESP_LOGI(TAG,
+           "Night mode check: now=%02d:%02d, mode=%d, start=%02d:%02d, "
+           "end=%02d:%02d, in_night=%d",
+           current_hour, current_minute, current_night_mode,
+           current_night_mode_hour, current_night_mode_minute,
+           current_night_mode_end_hour, current_night_mode_end_minute,
+           in_night_mode);
+  return in_night_mode;
+}
 
 static void hsv_to_rgb(uint8_t h, uint8_t s, uint8_t v, uint8_t* r, uint8_t* g,
                        uint8_t* b) {
@@ -168,6 +206,12 @@ void dp_init(void) {
   arm_evolution_speed = nvs_get_arm_evolution_speed();
   current_brightness = nvs_get_brightness();
   current_leg_color = nvs_get_leg_color();
+  current_night_mode = nvs_get_night_mode();
+  current_night_mode_hour = nvs_get_night_mode_hour();
+  current_night_mode_minute = nvs_get_night_mode_minute();
+  current_night_mode_end_hour = nvs_get_night_mode_end_hour();
+  current_night_mode_end_minute = nvs_get_night_mode_end_minute();
+  current_night_mode_brightness = nvs_get_night_mode_brightness();
   if (current_trail_length > TRAIL_LENGTH_MAX) {
     current_trail_length = TRAIL_LENGTH_MAX;
   }
@@ -252,6 +296,12 @@ void dp_run(void) {
       arm_evolution_speed = nvs_get_arm_evolution_speed();
       current_brightness = nvs_get_brightness();
       current_leg_color = nvs_get_leg_color();
+      current_night_mode = nvs_get_night_mode();
+      current_night_mode_hour = nvs_get_night_mode_hour();
+      current_night_mode_minute = nvs_get_night_mode_minute();
+      current_night_mode_end_hour = nvs_get_night_mode_end_hour();
+      current_night_mode_end_minute = nvs_get_night_mode_end_minute();
+      current_night_mode_brightness = nvs_get_night_mode_brightness();
       current_arm1_length = nvs_get_pendulum_arm1_length();
       current_arm2_length = nvs_get_pendulum_arm2_length();
       pendulum_system.length.first = current_arm1_length / 10.0f;
@@ -288,6 +338,12 @@ void dp_run(void) {
       }
       trail_head = 0;
       sim_time = 0.0;
+    }
+
+    // Apply night mode brightness
+    int effective_brightness = current_brightness;
+    if (current_night_mode != NIGHT_MODE_NONE && is_night_mode_time()) {
+      effective_brightness = current_night_mode_brightness;
     }
 
     if (arm_evolution_setting) {
@@ -352,9 +408,9 @@ void dp_run(void) {
                                                 : trail_hue[idx];
         hsv_to_rgb(hue, 255, alpha, &r, &g, &b);
         // Apply brightness
-        r = r * current_brightness / 255;
-        g = g * current_brightness / 255;
-        b = b * current_brightness / 255;
+        r = r * effective_brightness / 255;
+        g = g * effective_brightness / 255;
+        b = b * effective_brightness / 255;
         if (trail_x[idx] >= 0 && trail_x[idx] < DISPLAY_WIDTH &&
             trail_y[idx] >= 0 && trail_y[idx] < DISPLAY_HEIGHT) {
           matrix->drawPixelRGB888(trail_x[idx], trail_y[idx], r, g, b);
@@ -370,18 +426,18 @@ void dp_run(void) {
 
     // Apply brightness to leg color
     uint8_t leg_r =
-        ((current_leg_color >> 16) & 0xFF) * current_brightness / 255;
+        ((current_leg_color >> 16) & 0xFF) * effective_brightness / 255;
     uint8_t leg_g =
-        ((current_leg_color >> 8) & 0xFF) * current_brightness / 255;
-    uint8_t leg_b = (current_leg_color & 0xFF) * current_brightness / 255;
+        ((current_leg_color >> 8) & 0xFF) * effective_brightness / 255;
+    uint8_t leg_b = (current_leg_color & 0xFF) * effective_brightness / 255;
 
     draw_line(PIVOT_X, PIVOT_Y, ix1, iy1, leg_r, leg_g, leg_b);
     draw_line(ix1, iy1, ix2, iy2, leg_r, leg_g, leg_b);
 
     // Top bob - smaller (2x2 pixels instead of 3x3)
-    uint8_t top_r = 0 * current_brightness / 255;
-    uint8_t top_g = 255 * current_brightness / 255;
-    uint8_t top_b = 255 * current_brightness / 255;
+    uint8_t top_r = 0 * effective_brightness / 255;
+    uint8_t top_g = 255 * effective_brightness / 255;
+    uint8_t top_b = 255 * effective_brightness / 255;
     if (ix1 >= 0 && ix1 < DISPLAY_WIDTH && iy1 >= 0 && iy1 < DISPLAY_HEIGHT) {
       matrix->drawPixelRGB888(ix1, iy1, top_r, top_g, top_b);
     }
@@ -401,9 +457,9 @@ void dp_run(void) {
     uint8_t r, g, b;
     hsv_to_rgb(hue_counter, 255, 255, &r, &g, &b);
     // Apply brightness to bottom bob
-    r = r * current_brightness / 255;
-    g = g * current_brightness / 255;
-    b = b * current_brightness / 255;
+    r = r * effective_brightness / 255;
+    g = g * effective_brightness / 255;
+    b = b * effective_brightness / 255;
     draw_bob(ix2, iy2, r, g, b);
 
     hue_counter++;

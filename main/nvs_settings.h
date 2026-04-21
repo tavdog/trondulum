@@ -20,6 +20,10 @@ extern "C" {
 #define MAX_SNTP_SERVER_LEN 64
 #define MAX_API_KEY_LEN 64
 
+#define NIGHT_MODE_NONE 0
+#define NIGHT_MODE_DIM 1
+#define NIGHT_DIM_BRIGHTNESS_DEFAULT 20
+
 // Initialize NVS settings
 esp_err_t nvs_settings_init(void);
 
@@ -51,6 +55,12 @@ float nvs_get_arm_evolution_speed(void);
 bool nvs_get_randomize_on_boot(void);
 int nvs_get_brightness(void);
 int nvs_get_leg_color(void);
+int nvs_get_night_mode(void);
+int nvs_get_night_mode_hour(void);
+int nvs_get_night_mode_minute(void);
+int nvs_get_night_mode_end_hour(void);
+int nvs_get_night_mode_end_minute(void);
+int nvs_get_night_mode_brightness(void);
 
 // Setters
 esp_err_t nvs_set_ssid(const char *ssid);
@@ -73,6 +83,10 @@ esp_err_t nvs_set_arm_evolution_speed(float speed);
 esp_err_t nvs_set_randomize_on_boot(bool enabled);
 esp_err_t nvs_set_brightness(int brightness);
 esp_err_t nvs_set_leg_color(int color);
+esp_err_t nvs_set_night_mode(int mode);
+esp_err_t nvs_set_night_mode_time(int hour, int minute);
+esp_err_t nvs_set_night_mode_end_time(int hour, int minute);
+esp_err_t nvs_set_night_mode_brightness(int brightness);
 void nvs_settings_set_reload_flag(void);
 bool nvs_settings_get_and_clear_reload_flag(void);
 void nvs_settings_set_reset_animation_flag(void);

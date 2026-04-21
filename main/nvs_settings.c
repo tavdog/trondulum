@@ -40,6 +40,10 @@
 #define NVS_KEY_RANDOMIZE_BOOT "rand_boot"
 #define NVS_KEY_BRIGHTNESS "brightness"
 #define NVS_KEY_LEG_COLOR "leg_color"
+#define NVS_KEY_NIGHT_MODE "night_mode"
+#define NVS_KEY_NIGHT_MODE_TIME "night_time"
+#define NVS_KEY_NIGHT_MODE_END_TIME "night_end"
+#define NVS_KEY_NIGHT_MODE_BRIGHTNESS "night_brt"
 
 // Internal storage
 static char s_wifi_ssid[MAX_SSID_LEN + 1] = {0};
@@ -89,6 +93,12 @@ static float s_arm_evolution_speed = 0.00002f;
 static bool s_randomize_on_boot = false;
 static int s_brightness = 128;
 static int s_leg_color = 0xFFFFFF;
+static int s_night_mode = NIGHT_MODE_NONE;
+static int s_night_mode_hour = 22;
+static int s_night_mode_minute = 0;
+static int s_night_mode_end_hour = 7;
+static int s_night_mode_end_minute = 0;
+static int s_night_mode_brightness = NIGHT_DIM_BRIGHTNESS_DEFAULT;
 
 // Hardcoded defaults (from secrets.json via CMake)
 
@@ -264,6 +274,35 @@ esp_err_t nvs_settings_init(void) {
       s_leg_color = (int)leg_color_val;
     } else {
       s_leg_color = 0xFFFFFF;  // Default white
+    }
+
+    // Read night mode
+    int32_t night_mode_val;
+    if (nvs_get_i32(nvs_handle, NVS_KEY_NIGHT_MODE, &night_mode_val) ==
+            ESP_OK &&
+        night_mode_val >= NIGHT_MODE_NONE && night_mode_val <= NIGHT_MODE_DIM) {
+      s_night_mode = (int)night_mode_val;
+    }
+
+    int32_t night_time_val;
+    if (nvs_get_i32(nvs_handle, NVS_KEY_NIGHT_MODE_TIME, &night_time_val) ==
+        ESP_OK) {
+      s_night_mode_hour = (night_time_val >> 8) & 0xFF;
+      s_night_mode_minute = night_time_val & 0xFF;
+    }
+
+    int32_t night_end_val;
+    if (nvs_get_i32(nvs_handle, NVS_KEY_NIGHT_MODE_END_TIME, &night_end_val) ==
+        ESP_OK) {
+      s_night_mode_end_hour = (night_end_val >> 8) & 0xFF;
+      s_night_mode_end_minute = night_end_val & 0xFF;
+    }
+
+    int32_t night_brightness_val;
+    if (nvs_get_i32(nvs_handle, NVS_KEY_NIGHT_MODE_BRIGHTNESS,
+                    &night_brightness_val) == ESP_OK &&
+        night_brightness_val >= 0 && night_brightness_val <= 255) {
+      s_night_mode_brightness = (int)night_brightness_val;
     }
 
     required_size = sizeof(s_image_url);
@@ -544,6 +583,18 @@ int nvs_get_brightness(void) { return s_brightness; }
 
 int nvs_get_leg_color(void) { return s_leg_color; }
 
+int nvs_get_night_mode(void) { return s_night_mode; }
+
+int nvs_get_night_mode_hour(void) { return s_night_mode_hour; }
+
+int nvs_get_night_mode_minute(void) { return s_night_mode_minute; }
+
+int nvs_get_night_mode_end_hour(void) { return s_night_mode_end_hour; }
+
+int nvs_get_night_mode_end_minute(void) { return s_night_mode_end_minute; }
+
+int nvs_get_night_mode_brightness(void) { return s_night_mode_brightness; }
+
 // Double pendulum settings setters
 esp_err_t nvs_set_pendulum_speed(float speed) {
   if (speed <= 0.0f || speed > 1.0f) {
@@ -634,6 +685,40 @@ esp_err_t nvs_set_leg_color(int color) {
   return ESP_OK;
 }
 
+esp_err_t nvs_set_night_mode(int mode) {
+  if (mode < NIGHT_MODE_NONE || mode > NIGHT_MODE_DIM) {
+    return ESP_ERR_INVALID_ARG;
+  }
+  s_night_mode = mode;
+  return ESP_OK;
+}
+
+esp_err_t nvs_set_night_mode_time(int hour, int minute) {
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    return ESP_ERR_INVALID_ARG;
+  }
+  s_night_mode_hour = hour;
+  s_night_mode_minute = minute;
+  return ESP_OK;
+}
+
+esp_err_t nvs_set_night_mode_end_time(int hour, int minute) {
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    return ESP_ERR_INVALID_ARG;
+  }
+  s_night_mode_end_hour = hour;
+  s_night_mode_end_minute = minute;
+  return ESP_OK;
+}
+
+esp_err_t nvs_set_night_mode_brightness(int brightness) {
+  if (brightness < 0 || brightness > 255) {
+    return ESP_ERR_INVALID_ARG;
+  }
+  s_night_mode_brightness = brightness;
+  return ESP_OK;
+}
+
 static bool s_reload_flag = false;
 static char s_pending_ip[16] = {0};
 
@@ -713,6 +798,14 @@ esp_err_t nvs_save_settings(void) {
   nvs_set_u8(nvs_handle, NVS_KEY_RANDOMIZE_BOOT, s_randomize_on_boot ? 1 : 0);
   nvs_set_i32(nvs_handle, NVS_KEY_BRIGHTNESS, s_brightness);
   nvs_set_i32(nvs_handle, NVS_KEY_LEG_COLOR, s_leg_color);
+  nvs_set_i32(nvs_handle, NVS_KEY_NIGHT_MODE, s_night_mode);
+  int32_t night_time_val = (s_night_mode_hour << 8) | s_night_mode_minute;
+  nvs_set_i32(nvs_handle, NVS_KEY_NIGHT_MODE_TIME, night_time_val);
+  int32_t night_end_val =
+      (s_night_mode_end_hour << 8) | s_night_mode_end_minute;
+  nvs_set_i32(nvs_handle, NVS_KEY_NIGHT_MODE_END_TIME, night_end_val);
+  nvs_set_i32(nvs_handle, NVS_KEY_NIGHT_MODE_BRIGHTNESS,
+              s_night_mode_brightness);
 
   nvs_set_u8(nvs_handle, NVS_KEY_SWAP_COLORS, s_swap_colors ? 1 : 0);
   nvs_set_u8(nvs_handle, NVS_KEY_WIFI_POWER_SAVE, (uint8_t)s_wifi_power_save);
