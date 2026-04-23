@@ -1,7 +1,7 @@
 # Trondulum
 
 A double pendulum physics simulation for ESP32-based LED matrix displays.
-
+https://www.youtube.com/watch?v=6Xyopiao5wM
 ## Supported Hardware
 
 - Tidbyt Gen 1 & Gen 2
